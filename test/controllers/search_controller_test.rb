@@ -572,7 +572,7 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
       controller = SearchController.new
       controller.instance_variable_set(:@enhanced_query, { q: 'test', page: 100 })
       2.times do |page|
-        records = Array.new(5) { |i| { identifier: "p#{page * 5 + i}" } }
+        records = Array.new(5) { |i| { identifier: "p#{(page * 5) + i}" } }
         controller.expects(:fetch_primo_data).with(offset: page * 5, per_page: 5).once.returns(
           { results: records, hits: 10, errors: nil, show_continuation: false }
         )
@@ -618,7 +618,7 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
         [2, 11].each do |page|
           offset = (page - 1) * 20
           records = Array.new(20) { |i| { api: tab, identifier: "r#{offset + i}" } }
-          data = { results: records, hits: 100000, errors: nil }
+          data = { results: records, hits: 100_000, errors: nil }
           if tab == 'primo'
             SearchController.any_instance.expects(:cached_primo_data).with(20, offset).once.returns(data)
           else
@@ -632,7 +632,7 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
           assert_response :success
           json = response.parsed_body
           assert_equal records.pluck(:identifier), json['results'].pluck('identifier')
-          assert_equal 100000, json['hits']
+          assert_equal 100_000, json['hits']
           assert_nil json['errors']
         end
       end
@@ -642,7 +642,7 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
   test 'timdex cumulative reload stops at the reported final page' do
     ClimateControl.modify(RESULTS_PER_PAGE: '5') do
       controller = SearchController.new
-      controller.instance_variable_set(:@enhanced_query, { q: 'test', page: 1000000 })
+      controller.instance_variable_set(:@enhanced_query, { q: 'test', page: 1_000_000 })
       controller.expects(:fetch_timdex_data).with(offset: 0, per_page: 5).once.returns(
         { results: [{ identifier: 'only-record' }], hits: 1, errors: nil }
       )
@@ -659,7 +659,7 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
   test 'timdex cumulative reload stops on an empty page despite overreported hits' do
     ClimateControl.modify(RESULTS_PER_PAGE: '5') do
       controller = SearchController.new
-      controller.instance_variable_set(:@enhanced_query, { q: 'test', page: 1000000 })
+      controller.instance_variable_set(:@enhanced_query, { q: 'test', page: 1_000_000 })
       records = Array.new(5) { |i| { identifier: "t#{i}" } }
       controller.expects(:fetch_timdex_data).with(offset: 0, per_page: 5).once.returns(
         { results: records, hits: 1000, errors: nil }
@@ -702,9 +702,9 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
       controller = SearchController.new
       controller.instance_variable_set(:@enhanced_query, { q: 'test', page: 5000 })
       10.times do |page|
-        records = Array.new(20) { |i| { identifier: "t#{page * 20 + i}" } }
+        records = Array.new(20) { |i| { identifier: "t#{(page * 20) + i}" } }
         controller.expects(:fetch_timdex_data).with(offset: page * 20, per_page: 20).once.returns(
-          { results: records, hits: 100000, errors: nil }
+          { results: records, hits: 100_000, errors: nil }
         )
       end
 
@@ -738,7 +738,7 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
         document = Nokogiri::HTML(response.body)
         appends = document.css('turbo-stream[action="append"][target="results-list"]')
         assert_equal 1, appends.length
-        assert_equal records.pluck(:identifier), appends.css('.result').map { |node| node['data-record-id'] }
+        assert_equal(records.pluck(:identifier), appends.css('.result').map { |node| node['data-record-id'] })
       end
     end
 
@@ -751,8 +751,8 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
           end
           SearchController.any_instance.expects(:"fetch_#{tab}_data").with(offset: offset, per_page: count)
                           .times(requests).returns(
-                            { results: records, hits: 100000, errors: nil,
-                              pagination: { end: offset + count, next: offset / 20 + 2, hits: 100000 } }
+                            { results: records, hits: 100_000, errors: nil,
+                              pagination: { end: offset + count, next: (offset / 20) + 2, hits: 100_000 } }
                           )
         end
 
@@ -1205,8 +1205,10 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
       data = controller.send(:fetch_primo_data)
       controller.instance_variable_set(:@results, data[:results])
 
-      assert_equal ['12345'], controller.send(:search_results_log_payload)[:returned_results]
-                                           .filter_map { |result| result[:frbr_group_id] }
+      assert_equal(
+        ['12345'],
+        controller.send(:search_results_log_payload)[:returned_results].filter_map { |result| result[:frbr_group_id] }
+      )
     end
   end
 
@@ -1233,7 +1235,7 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
         controller.send(:load_all_results)
 
         assert_equal ['merged-group'], controller.send(:search_results_log_payload)[:returned_results]
-                                                .pluck(:frbr_group_id)
+                                                 .pluck(:frbr_group_id)
       end
     end
   end
@@ -1263,7 +1265,7 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select '.record-title', text: /Cached Primo Document Title/
       assert_equal ['cached-group'], @controller.send(:search_results_log_payload)[:returned_results]
-                                               .pluck(:frbr_group_id)
+                                                .pluck(:frbr_group_id)
     end
   end
 
@@ -1592,7 +1594,7 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
     }
     mock_primo = mock('primo_search')
     mock_primo.expects(:search).with('test', 1, 0).once.returns(
-      { 'docs' => [sample_doc], 'info' => { 'total' => 10000 } }
+      { 'docs' => [sample_doc], 'info' => { 'total' => 10_000 } }
     )
     PrimoSearch.expects(:new).returns(mock_primo).at_least_once
     mock_normalizer = mock('normalizer')
@@ -1879,7 +1881,8 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
     quepid_ua = 'Quepid/1.0 (Web Scraper)'
     ClimateControl.modify FORMAT_TOKEN: secret_value do
       mock_timdex_search_with_hits(10)
-      get "/results?q=test&format=json", headers: { 'HTTP_USER_AGENT' => quepid_ua, 'HTTP_FORMAT_TOKEN' => secret_value }
+      get '/results?q=test&format=json',
+          headers: { 'HTTP_USER_AGENT' => quepid_ua, 'HTTP_FORMAT_TOKEN' => secret_value }
       assert_response :success
       assert_equal 'application/json; charset=utf-8', response.content_type
       response_json = JSON.parse(response.body)
@@ -1935,7 +1938,8 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
 
     ClimateControl.modify(FORMAT_TOKEN: secret_value, FEATURE_BOT_DETECTION: 'true') do
       mock_timdex_search_with_hits(10)
-      get "/results?q=test&format=json", headers: { 'HTTP_FORMAT_TOKEN' => secret_value, 'HTTP_USER_AGENT' => quepid_ua }
+      get '/results?q=test&format=json',
+          headers: { 'HTTP_FORMAT_TOKEN' => secret_value, 'HTTP_USER_AGENT' => quepid_ua }
       assert_response :success
       assert_equal 'application/json; charset=utf-8', response.content_type
       response_json = JSON.parse(response.body)
