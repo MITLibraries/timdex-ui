@@ -302,11 +302,11 @@ class SearchController < ApplicationController
   # Measures records returned by this response, not viewport visibility or engagement.
   # Keep this outside the fetch/cache paths: merged searches can fetch candidates
   # that never reach the UI, and cached responses still represent new returns.
-  # HTML suppresses records on error/continuation pages. JSON and Turbo can still
+  # HTML suppresses records on error pages. JSON and Turbo can still
   # include records alongside backend errors, so they use their actual collections.
   # Turbo sends only the append slice; HTML/JSON send the full response collection.
   def search_results_log_returned_results
-    return [] if search_log_format.html? && (@errors.present? || @show_primo_continuation)
+    return [] if search_log_format.html? && @errors.present?
     return [] if search_log_http_error?
 
     results = search_log_format.turbo_stream? ? Array(@append_results) : Array(@results)

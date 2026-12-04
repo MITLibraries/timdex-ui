@@ -88,13 +88,16 @@ class SearchResultsLoggingTest < ActiveSupport::TestCase
     assert_equal [21, 22, 24], log_payload[:returned_results].pluck(:position)
   end
 
-  test 'HTML errors and continuation responses do not log suppressed records' do
+  test 'HTML errors suppress records while continuation notices can accompany results' do
     @controller.instance_variable_set(:@errors, ['Backend error'])
     assert_equal 'error', log_payload[:search_outcome]
     assert_empty log_payload[:returned_results]
 
     @controller.instance_variable_set(:@errors, nil)
     @controller.instance_variable_set(:@show_primo_continuation, true)
+    assert_equal %w[alma123 dspace:456 alma:789], log_payload[:returned_results].pluck(:record_id)
+
+    @controller.instance_variable_set(:@results, [])
     assert_empty log_payload[:returned_results]
   end
 
