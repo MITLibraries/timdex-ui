@@ -101,6 +101,15 @@ class SearchResultsLoggingTest < ActiveSupport::TestCase
     assert_empty log_payload[:returned_results]
   end
 
+  test 'HTML response suppresses records on error when XML is preferred in Accept' do
+    @controller.request.accept = 'application/xml, text/html'
+    @controller.response.content_type = 'text/html; charset=utf-8'
+    @controller.instance_variable_set(:@errors, ['Backend error'])
+
+    assert_equal Mime[:xml], @controller.request.format
+    assert_empty log_payload[:returned_results]
+  end
+
   test 'empty successful responses and HTTP failures have no returned IDs' do
     @controller.instance_variable_set(:@results, [])
     assert_equal 'success', log_payload[:search_outcome]

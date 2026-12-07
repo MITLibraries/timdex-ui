@@ -290,6 +290,9 @@ class SearchController < ApplicationController
   # Uses the negotiated format to match the collection rendered by the response.
   # Defaults to HTML when inspecting a controller without an attached request.
   def search_log_format
+    media_type = response&.media_type.presence
+    return Mime::Type.lookup(media_type) if media_type
+
     request&.format || Mime[:html]
   end
 
