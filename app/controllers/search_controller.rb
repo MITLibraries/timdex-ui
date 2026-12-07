@@ -242,11 +242,14 @@ class SearchController < ApplicationController
     @timdex_result_count = data[:timdex_hits].to_i
   end
 
-  # Adds SearchController result fields to Rails' existing request log payload.
-  # App-wide log fields are added by ApplicationController.
-  def append_info_to_payload(payload)
-    super
-    payload.merge!(search_results_log_payload) if search_results_log_payload_available?
+  # Rails calls this hook with its process_action payload. ApplicationController
+  # adds app-wide fields to the same hash before we add search fields.
+  def append_info_to_payload(process_action_payload)
+    super(process_action_payload)
+    return unless search_results_log_payload_available?
+
+    search_log_payload = search_results_log_payload(process_action_payload)
+    process_action_payload.merge!(search_log_payload)
   end
 
   # Result-specific log fields are only available after the results action has
@@ -258,17 +261,17 @@ class SearchController < ApplicationController
   # Builds the results-only search fields for the request log payload. These
   # values depend on the results action having parsed the query and loaded data
   # from Primo, TIMDEX, or both.
-  def search_results_log_payload
-    payload = {
+  def search_results_log_payload(process_action_payload = {})
+    search_log_payload = {
       search_tab: search_results_log_search_tab,
       primo_result_count: @primo_result_count.to_i,
       timdex_result_count: @timdex_result_count.to_i,
       searchterm: @enhanced_query[:q].to_s,
       query_mode: search_results_log_query_mode
     }
-    payload.merge!(search_response_log_payload)
+    search_log_payload.merge!(search_response_log_payload(process_action_payload))
 
-    payload
+    search_log_payload
   end
 
   # Defines the versioned response event consumed by downstream analytics exports.
@@ -276,13 +279,14 @@ class SearchController < ApplicationController
   # `initial` means a complete response, including later HTML/JSON pages; only
   # Turbo responses are `append`. Backend errors can coexist with HTTP 200, so
   # outcome considers both error sources. The count measures logged IDs, not hits.
-  def search_response_log_payload
-    returned_results = search_results_log_returned_results
+  def search_response_log_payload(process_action_payload)
+    request_failed = search_log_request_failed?(process_action_payload)
+    returned_results = search_results_log_returned_results(request_failed)
     {
       event_type: 'search_results_response', event_version: 1,
       merge_algorithm: @merge_algorithm,
       response_kind: search_log_format.turbo_stream? ? 'append' : 'initial',
-      search_outcome: @errors.present? || search_log_http_error? ? 'error' : 'success',
+      search_outcome: @errors.present? || request_failed ? 'error' : 'success',
       returned_results: returned_results, returned_results_count: returned_results.length
     }
   end
@@ -296,10 +300,11 @@ class SearchController < ApplicationController
     request&.format || Mime[:html]
   end
 
-  # HTTP failures must not claim returned records even if data was loaded before
-  # the failure. An unattached response has no failure status to report.
-  def search_log_http_error?
-    response&.status.to_i >= 400
+  # Rails can report an exception status in process_action before the response
+  # status changes. Loaded records are not returned when the request fails.
+  def search_log_request_failed?(process_action_payload)
+    status = process_action_payload[:status] || response&.status
+    status.to_i >= 400 || process_action_payload[:exception].present? || process_action_payload[:exception_object].present?
   end
 
   # Measures records returned by this response, not viewport visibility or engagement.
@@ -308,9 +313,9 @@ class SearchController < ApplicationController
   # HTML suppresses records on error pages. JSON and Turbo can still
   # include records alongside backend errors, so they use their actual collections.
   # Turbo sends only the append slice; HTML/JSON send the full response collection.
-  def search_results_log_returned_results
+  def search_results_log_returned_results(request_failed)
     return [] if search_log_format.html? && @errors.present?
-    return [] if search_log_http_error?
+    return [] if request_failed
 
     results = search_log_format.turbo_stream? ? Array(@append_results) : Array(@results)
     search_results_log_entries(results)

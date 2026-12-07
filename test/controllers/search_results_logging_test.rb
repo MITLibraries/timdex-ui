@@ -121,6 +121,20 @@ class SearchResultsLoggingTest < ActiveSupport::TestCase
     assert_empty log_payload[:returned_results]
   end
 
+  test 'instrumentation failures suppress loaded records before the response status changes' do
+    [
+      { status: 500 },
+      { exception: ['RuntimeError', 'Rendering failed'] },
+      { exception_object: RuntimeError.new('Rendering failed') }
+    ].each do |process_action_payload|
+      @controller.send(:append_info_to_payload, process_action_payload)
+
+      assert_equal 'error', process_action_payload[:search_outcome]
+      assert_empty process_action_payload[:returned_results]
+      assert_equal 0, process_action_payload[:returned_results_count]
+    end
+  end
+
   private
 
   def log_payload
