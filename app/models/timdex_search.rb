@@ -2,7 +2,11 @@ require 'graphql/client'
 require 'graphql/client/http'
 
 class TimdexSearch < TimdexBase
-  BaseQuery = TimdexBase::Client.parse <<-GRAPHQL
+  TUNING_FIELDS = Enhancer::TUNING_PARAMS.map { |key| key.to_s.camelize(:lower) }.freeze
+
+  def self.base_query(tuning: false)
+    fields = tuning ? TUNING_FIELDS : []
+    TimdexBase::Client.parse <<-GRAPHQL
     query(
       $q: String
       $citation: String
@@ -28,6 +32,7 @@ class TimdexSearch < TimdexBase
       $sourceFilter: [String!]
       $subjectsFilter: [String!]
       $useGlobalScoring: Boolean
+      #{fields.map { |name| "$#{name}: #{name == 'multiMatchType' ? 'String' : 'Boolean'}" }.join("\n")}
       $semanticDropBoostThreshold: Float
       $semanticMustBoostThreshold: Float
       $semanticShortQueryMaxTokens: Int
@@ -57,6 +62,7 @@ class TimdexSearch < TimdexBase
         sourceFilter: $sourceFilter
         subjectsFilter: $subjectsFilter
         useGlobalScoring: $useGlobalScoring
+        #{fields.map { |name| "#{name}: $#{name}" }.join("\n")}
         tuningParametersInput: {
           dropBoostThreshold: $semanticDropBoostThreshold
           mustBoostThreshold: $semanticMustBoostThreshold
@@ -155,7 +161,15 @@ class TimdexSearch < TimdexBase
         }
       }
     }
-  GRAPHQL
+    GRAPHQL
+  end
+
+  BaseQuery = base_query
+  TunedQuery = base_query(tuning: true)
+
+  def self.for_variables(variables)
+    TUNING_FIELDS.any? { |field| variables.key?(field) } ? TunedQuery : BaseQuery
+  end
 
   GeoboxQuery = TimdexBase::Client.parse <<-GRAPHQL
     query(

@@ -1371,6 +1371,56 @@
                   "defaultValue": "\"keyword\""
                 },
                 {
+                  "name": "multiMatchType",
+                  "description": "Lexical multi-match type, best_fields or cross_fields.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "String",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
+                  "name": "titleAuthorBoost",
+                  "description": "Boost title and author matches inferred from the keyword query.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Boolean",
+                    "ofType": null
+                  },
+                  "defaultValue": "false"
+                },
+                {
+                  "name": "partialTitlePhraseBoost",
+                  "description": "Boost a partial title phrase without requiring a contributor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Boolean",
+                    "ofType": null
+                  },
+                  "defaultValue": "false"
+                },
+                {
+                  "name": "titlePhraseContributorBoost",
+                  "description": "Boost a title phrase paired with a contributor.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Boolean",
+                    "ofType": null
+                  },
+                  "defaultValue": "false"
+                },
+                {
+                  "name": "expandedTitleBoosts",
+                  "description": "Enable expanded lexical title boosts.",
+                  "type": {
+                    "kind": "SCALAR",
+                    "name": "Boolean",
+                    "ofType": null
+                  },
+                  "defaultValue": null
+                },
+                {
                   "name": "useGlobalScoring",
                   "description": "Calculate relevance scores globally across all shards instead of per-shard. Defaults to false.",
                   "type": {

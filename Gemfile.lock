@@ -1,7 +1,7 @@
 GIT
   remote: https://github.com/MITLibraries/reranker.git
-  revision: 85b0d19c88c853c76f8de54786b4341ad2e43d4d
-  tag: v0.1.0
+  revision: e38b107f558a28745279d024d53dbbad1a1c9bbb
+  branch: fixup-zscore
   specs:
     reranker (0.1.0)
       enumerable-stats (>= 1.0, < 2.0)

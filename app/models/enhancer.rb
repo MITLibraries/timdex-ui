@@ -1,6 +1,8 @@
 class Enhancer
   attr_accessor :enhanced_query
 
+  TUNING_PARAMS = %i[multi_match_type expanded_title_boosts title_phrase_contributor_boost
+                     partial_title_phrase_boost title_author_boost].freeze
   QUERY_PARAMS = %i[q citation contentType contributors fundingInformation identifiers locations subjects title
                     queryMode semanticDropBoostThreshold semanticMustBoostThreshold semanticShortQueryMaxTokens].freeze
   FILTER_PARAMS = %i[accessToFilesFilter contentTypeFilter contributorsFilter formatFilter languagesFilter
@@ -22,6 +24,7 @@ class Enhancer
     end
 
     extract_query(params)
+    extract_tuning(params) if Feature.enabled?(:search_tuning)
     extract_geosearch(params)
     extract_filters(params)
     patterns(params) if params[:q]
@@ -36,6 +39,13 @@ class Enhancer
   def extract_query(params)
     QUERY_PARAMS.each do |qp|
       @enhanced_query[qp] = params[qp] if params[qp].present?
+    end
+  end
+
+  def extract_tuning(params)
+    TUNING_PARAMS.each do |key|
+      allowed = key == :multi_match_type ? %w[best_fields cross_fields] : %w[true false]
+      @enhanced_query[key] = params[key] if allowed.include?(params[key])
     end
   end
 

@@ -375,6 +375,32 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
     assert_select 'input[value=?]', 'hallo'
   end
 
+  test 'search tuning passes typed overrides and preserves them on tabs' do
+    ClimateControl.modify FEATURE_SEARCH_TUNING: 'true' do
+      expected = { 'multiMatchType' => 'cross_fields', 'expandedTitleBoosts' => false,
+                   'partialTitlePhraseBoost' => true, 'titlePhraseContributorBoost' => false, 'titleAuthorBoost' => true }
+      TimdexBase::Client.expects(:query).with(TimdexSearch::TunedQuery,
+                                             has_entry(:variables, has_entries(expected))).returns(build_timdex_mock_response)
+      get '/results', params: { q: 'dune', tab: 'timdex', multi_match_type: 'cross_fields', expanded_title_boosts: 'false',
+                                partial_title_phrase_boost: 'true', title_phrase_contributor_boost: 'false',
+                                title_author_boost: 'true' }
+      assert_response :success
+      assert_select 'a.tab-link[href*="expanded_title_boosts=false"]'
+      assert_select 'title', text: /cross_fields/, count: 0
+    end
+  end
+
+  test 'disabled or invalid tuning leaves the original query intact' do
+    %w[false true].each do |enabled|
+      ClimateControl.modify FEATURE_SEARCH_TUNING: enabled do
+        boost = enabled == 'true' ? 'invalid' : 'true'
+        TimdexBase::Client.expects(:query).with(TimdexSearch::BaseQuery, anything).returns(build_timdex_mock_response)
+        get '/results', params: { q: "dune #{enabled}", tab: 'timdex', multi_match_type: 'invalid', title_author_boost: boost }
+        assert_response :success
+      end
+    end
+  end
+
   test 'timdex results with valid query displays the query' do
     mock_timdex_search_success
     get '/results?q=hallo&tab=timdex'
@@ -1297,6 +1323,30 @@ class SearchControllerTest < ActionDispatch::IntegrationTest
     cached = controller.send(:cached_primo_data, 20, 0)
 
     assert_equal [sample_doc], cached[:results]
+  end
+
+  test 'Alma routing flag switches both All-tab backends only' do
+    controller = SearchController.new
+    controller.instance_variable_set(:@enhanced_query, { q: 'test' })
+    controller.instance_variable_set(:@active_tab, 'all')
+
+    ClimateControl.modify FEATURE_ALL_TAB_ALMA_VIA_TIMDEX: 'true' do
+      primo = mock('CDI client')
+      PrimoSearch.expects(:new).with('cdi').returns(primo)
+      primo.expects(:search).with('test', 20, 0)
+      controller.send(:query_primo, 20, 0)
+      assert_equal 'all-current', controller.send(:prepare_timdex_query, { 'index' => 'use' })['index']
+
+      controller.instance_variable_set(:@active_tab, 'primo_all')
+      assert_equal 'primo_all', controller.send(:primo_search_tab)
+      assert_equal 'use', controller.send(:prepare_timdex_query, { 'index' => 'use' })['index']
+    end
+
+    controller.instance_variable_set(:@active_tab, 'all')
+    ClimateControl.modify FEATURE_ALL_TAB_ALMA_VIA_TIMDEX: 'false' do
+      assert_equal 'all', controller.send(:primo_search_tab)
+      assert_equal 'use', controller.send(:prepare_timdex_query, { 'index' => 'use' })['index']
+    end
   end
 
   test 'primo query uses resolved active tab' do

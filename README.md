@@ -87,7 +87,7 @@ and `event_version: 1`. The payload includes the existing `searchterm`, `search_
 - `returned_results_count`: the number of entries with an ID in that array, distinct from total hits.
 - `response_kind`: `append` for Turbo Stream responses, otherwise `initial` (including paginated HTML/JSON).
 - `search_outcome`: `error` for backend errors or HTTP errors, otherwise `success`.
-- `merge_algorithm`: the effective all-tab scorer (`zipper`, `zscore`, `simple`, or `random`)
+- `merge_algorithm`: the effective `ALL_TAB_SCORER` name
   in load-more mode, or `legacy_zipper` for legacy combined pagination. Invalid scorer values
   fall back to `zipper`. Null for source-specific and GeoData responses where no merge runs.
 
@@ -130,6 +130,11 @@ or separate per-record log lines.
 - `FEATURE_GEODATA`: Enables features related to geospatial data discovery. Setting this variable to `true` will trigger geodata
 mode. Note that this is currently intended _only_ for the geodata app and
 may have unexpected consequences if applied to other TIMDEX UI apps.
+- `FEATURE_SEARCH_TUNING` enables optional URL overrides for TIMDEX keyword and hybrid searches (off by default).
+  Requires an API supporting the five lexical tuning arguments. Use `multi_match_type=best_fields` or
+  `multi_match_type=cross_fields` and set any of `expanded_title_boosts`, `title_phrase_contributor_boost`,
+  `partial_title_phrase_boost` and `title_author_boost` to `true` or `false`. Invalid or omitted values use API defaults.
+  For example, `/results?q=dune+herbert&tab=timdex&multi_match_type=cross_fields&title_author_boost=true`.
 - `FEATURE_GLOBAL_SCORING`: Pass `useGlobalScoring: true` to all TIMDEX GraphQL search queries; defaults to false
 - `FEATURE_OA_ALWAYS`: Enables OpenAccess links from OpenAlex whenever they are available, not just when LibKey does not return data. `OPENALEX_EMAIL` must also be set.
 - `FEATURE_PAGINATION_LOAD_MORE`: Enables load-more pagination mode across results pages. When disabled, the app uses traditional previous/next pagination.
@@ -137,6 +142,7 @@ may have unexpected consequences if applied to other TIMDEX UI apps.
 - `FEATURE_SIMULATE_SEARCH_LATENCY`: DO NOT SET IN PRODUCTION. Set to ensure a minimum of a one second delay in returning search results. Useful to see spinners/loaders. Only introduces delay for results that take less than one second to complete.
 - `FEATURE_TAB_PRIMO_ALL`: Display a tab for displaying the combined Primo data (CDI + Alma)
 - `FEATURE_TAB_TIMDEX_ALL`: Display a tab for displaying the combined TIMDEX data. `TIMDEX_INDEX` affects which data appears in this tab.
+- `FEATURE_ALL_TAB_ALMA_VIA_TIMDEX`: Set to `true` in your local environment to use Primo CDI and the TIMDEX `all-current` alias for All-tab searches. The flag defaults to off.
 - `FEATURE_TAB_TIMDEX_ALMA`: Display a tab for displaying Alma data from TIMDEX. `TIMDEX_INDEX` must include `Alma` data or no results will return.
 - `FEATURE_TIMDEX_FULLTEXT`: Activate fulltext searching for sources in TIMDEX that support it
 - `FEATURE_PRIMO_NDE_LINKS`: Enables all Primo UI links to target the NDE version of Primo. When enabled, links will use `/nde/search` and `/nde/fulldisplay` paths along with the NDE view ID from `PRIMO_NDE_VID`.
@@ -175,7 +181,7 @@ may have unexpected consequences if applied to other TIMDEX UI apps.
 - `REDIRECT_REQUESTS_PER_PERIOD`- number of requests that can be made that the query string starts with our legacy redirect parameter to throttle per `REQUEST_PERIOD`
 - `REDIRECT_REQUEST_PERIOD`- time in minutes used along with `REDIRECT_REQUESTS_PER_PERIOD`
 - `ALL_TAB_RESULTS_PER_SOURCE`: Number of candidate results to fetch from each API (Primo and TIMDEX) when the combined all tab needs to grow its cached reranked pool. Defaults to 50 if unset. This is not the number of results shown per click; use `RESULTS_PER_PAGE` for that. Keep below 960 to avoid hitting Primo's offset limit.
-- `ALL_TAB_SCORER`: Scorer to use when merging results on the combined all tab. Valid values: `zipper` (default), `zscore`, `simple`, `random`. See the [reranker gem](https://github.com/MITLibraries/reranker) for details.
+- `ALL_TAB_SCORER`: Scorer to use when merging results on the combined all tab. Valid values: `zipper` (default), `title_zipper`, `title_weighted`, `metadata_weighted`, `zscore`, `hybrid`, `gap`, `gap_demotion`, `simple`, and `random`. See the [reranker gem](https://github.com/MITLibraries/reranker) for details.
 - `LOAD_MORE_MAX_RESULTS`: Maximum number of results shown through load-more on the all tab and source-specific tabs. Defaults to 200 if unset. Also bounds cumulative reconstruction after a full-page reload: requests beyond the cap reconstruct only the capped result set, and no further load-more link is shown. The final batch can be smaller than `RESULTS_PER_PAGE`. Does not limit traditional pagination, source-specific JSON pagination, or GeoData.
 - `RESULTS_PER_PAGE`: The number of results shown in the initial batch and added by each "Load more results" click. For source-specific tabs this also remains the underlying API page size. Defaults to 20 if unset.
 - `ROBOTS_ENV`: Determines which version of `robots.txt` is used. This is read by the Robots controller. Any value other than `production` results in the non-production version being used.

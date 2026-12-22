@@ -25,6 +25,7 @@ class QueryBuilder
     extract_filters(enhanced_query)
     evaluate_query_mode(enhanced_query)
     extract_tokenization_params(enhanced_query)
+    extract_tuning(enhanced_query) unless @query['geobox'] || @query['geodistance'] || @query['queryMode'] == 'semantic'
     @query['index'] = ENV.fetch('TIMDEX_INDEX', nil)
     @query['booleanType'] = enhanced_query[:booleanType]
     @query.compact!
@@ -41,6 +42,12 @@ class QueryBuilder
   def extract_query(enhanced_query)
     QUERY_PARAMS.each do |qp|
       @query[qp] = enhanced_query[qp.to_sym]&.strip
+    end
+  end
+
+  def extract_tuning(enhanced_query)
+    enhanced_query.slice(*Enhancer::TUNING_PARAMS).each do |key, value|
+      @query[key.to_s.camelize(:lower)] = key == :multi_match_type ? value : value == 'true'
     end
   end
 
