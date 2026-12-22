@@ -465,7 +465,7 @@ class SearchController < ApplicationController
 
   def cached_primo_data(per_page, offset)
     cache_key = CacheKeyGenerator.call(
-      @enhanced_query.except(:page).merge(tab: @active_tab, per_page: per_page, offset: offset)
+      @enhanced_query.except(:page).merge(tab: primo_search_tab, per_page: per_page, offset: offset)
     )
 
     Rails.cache.fetch("#{SEARCH_RESULTS_CACHE_NAMESPACE}/#{cache_key}/primo", expires_in: SEARCH_RESULTS_CACHE_TTL) do
@@ -531,11 +531,20 @@ class SearchController < ApplicationController
       "External Primo search request: tab=#{@active_tab}, offset=#{offset}, per_page=#{per_page}"
     end
 
-    primo_search = PrimoSearch.new(@active_tab)
+    primo_search = PrimoSearch.new(primo_search_tab)
     primo_search.search(@enhanced_query[:q], per_page, offset)
   end
 
+  def alma_via_timdex?
+    @active_tab == 'all' && Feature.enabled?(:all_tab_alma_via_timdex)
+  end
+
+  def primo_search_tab
+    alma_via_timdex? ? 'cdi' : @active_tab
+  end
+
   def prepare_timdex_query(query)
+    query['index'] = 'all-current' if alma_via_timdex?
     query[:sourceFilter] = ['MIT Libraries Website', 'LibGuides'] if @active_tab == 'website'
     query[:sourceFilter] = ['MIT ArchivesSpace'] if @active_tab == 'aspace'
     query[:sourceFilter] = ['MIT Alma'] if @active_tab == 'timdex_alma'
@@ -556,7 +565,7 @@ class SearchController < ApplicationController
     if Feature.enabled?(:geodata)
       execute_geospatial_query(query)
     else
-      TimdexBase::Client.query(TimdexSearch::BaseQuery, variables: query)
+      TimdexBase::Client.query(TimdexSearch.for_variables(query), variables: query)
     end
   end
 
@@ -579,7 +588,7 @@ class SearchController < ApplicationController
     elsif query['geodistance'] == 'true'
       TimdexBase::Client.query(TimdexSearch::GeodistanceQuery, variables: query)
     else
-      TimdexBase::Client.query(TimdexSearch::BaseQuery, variables: query)
+      TimdexBase::Client.query(TimdexSearch.for_variables(query), variables: query)
     end
   end
 

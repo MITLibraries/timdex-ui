@@ -21,7 +21,7 @@ module ApplicationHelper
     return index_page_title unless query.present?
 
     ignored_terms = %i[page advanced geobox geodistance booleanType tab queryMode semanticDropBoostThreshold
-                       semanticMustBoostThreshold semanticShortQueryMaxTokens]
+                       semanticMustBoostThreshold semanticShortQueryMaxTokens] + Enhancer::TUNING_PARAMS
     terms = query.reject { |term| ignored_terms.include? term }.values.join(' ')
     terms = "#{terms.first(character_limit)}..." if terms.length > character_limit
     "#{terms} | #{index_page_title}"

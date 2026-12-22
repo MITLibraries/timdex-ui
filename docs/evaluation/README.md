@@ -7,7 +7,7 @@ and TIMDEX endpoints, run
 bin/rails evaluation:collect INPUT=docs/evaluation/queries.json OUTPUT=tmp/evaluation/sample DEPTH=20
 ```
 
-This makes live read-only searches. The five queries are hand-picked examples.
+This makes live read-only searches. The queries are hand-picked examples.
 For other runs, use a reviewed local JSON array with unique string IDs, queries,
 intent, and kind (`known` or `topical`). Optional fields are `query_mode`
 (default `keyword`) and verified `targets` for known items, such as
@@ -40,3 +40,13 @@ Use the same depth or a smaller prefix. The report includes diagnostics
 immediately. For relevance scoring, verify known-item targets and prepare a
 matching `judgments.json` for topical cases as described in reranker's
 `evaluation/README.md`. Never reuse grades across snapshots without review.
+
+From the TIMDEX UI checkout, run the focused Rails tests for scorer
+configuration, fallback, and response logging:
+
+```sh
+bin/rails test test/models/merged_search_service_test.rb test/controllers/search_results_logging_test.rb
+```
+
+The Reranker checkout's `evaluation/README.md` shows how to run the gem's
+test suite and replay every scorer against the same candidate data.

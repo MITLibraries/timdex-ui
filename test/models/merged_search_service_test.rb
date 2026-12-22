@@ -1,9 +1,21 @@
 require 'test_helper'
 
 class MergedSearchServiceTest < ActiveSupport::TestCase
+  test 'Alma routing partitions both merged cache keys' do
+    service = MergedSearchService.new(enhanced_query: { q: 'test' }, active_tab: 'all',
+                                      primo_fetcher: nil, timdex_fetcher: nil)
+    keys = %w[false true].map do |flag|
+      ClimateControl.modify FEATURE_ALL_TAB_ALMA_VIA_TIMDEX: flag do
+        [service.send(:state_cache_key, per_source: 20), service.send(:totals_cache_key_legacy)]
+      end
+    end
+
+    keys.transpose.each { |disabled, enabled| refute_equal disabled, enabled }
+  end
+
   test 'reported scorer name normalizes configuration and matches fallback execution' do
     { nil => 'zipper', 'ZSCORE' => 'zscore', 'simple' => 'simple', 'random' => 'random',
-      'unknown' => 'zipper' }.each do |configured, expected|
+      'MetadataWeightedScorer' => 'zipper', 'unknown' => 'zipper' }.each do |configured, expected|
       ClimateControl.modify(ALL_TAB_SCORER: configured) do
         assert_equal expected, MergedSearchService.scorer_name
       end
@@ -352,7 +364,13 @@ class MergedSearchServiceTest < ActiveSupport::TestCase
       'zscore' => Reranker::ZscoreScorer,
       'zipper' => Reranker::ZipperMergeScorer,
       'simple' => Reranker::SimpleScorer,
-      'random' => Reranker::RandomScorer
+      'random' => Reranker::RandomScorer,
+      'title_zipper' => Reranker::TitleZipperScorer,
+      'title_weighted' => Reranker::TitleWeightedScorer,
+      'metadata_weighted' => Reranker::MetadataWeightedScorer,
+      'hybrid' => Reranker::HybridScorer,
+      'gap' => Reranker::GapScorer,
+      'gap_demotion' => Reranker::GapDemotionScorer
     }.each do |scorer_name, scorer_class|
       ClimateControl.modify(ALL_TAB_SCORER: scorer_name) do
         assert_instance_of scorer_class, svc.send(:configured_scorer),

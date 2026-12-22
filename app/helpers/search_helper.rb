@@ -32,14 +32,17 @@ module SearchHelper
   def link_to_tab(target, label = nil)
     clean_target = target.downcase.gsub(' ', '_').downcase
     tab_label = label || target
+    tab_params = params.permit(:q, :per_page, :booleanType, :tab, :queryMode)
+    tab_params.merge!(@enhanced_query.to_h.slice(*Enhancer::TUNING_PARAMS))
+    tab_path = results_path(tab_params.merge(tab: clean_target))
     if @active_tab == clean_target
-      link_to tab_label, results_path(params.permit(:q, :per_page, :booleanType, :tab, :queryMode).merge(tab: clean_target)),
+      link_to tab_label, tab_path,
               aria: { current: 'page' },
               class: 'active tab-link',
               role: 'button',
               data: { turbo_frame: 'search-results', turbo_action: 'advance' }
     else
-      link_to tab_label, results_path(params.permit(:q, :per_page, :booleanType, :tab, :queryMode).merge(tab: clean_target)),
+      link_to tab_label, tab_path,
               class: 'tab-link',
               role: 'button',
               data: { turbo_frame: '_top', turbo_action: 'advance' }

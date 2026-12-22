@@ -17,7 +17,7 @@ class MergedSearchService
   # Shared by scorer construction and response logging so analytics matches execution.
   def self.scorer_name
     name = ENV.fetch('ALL_TAB_SCORER', 'zipper').downcase
-    %w[zscore zipper simple random].include?(name) ? name : 'zipper'
+    Reranker::SCORERS.key?(name) ? name : 'zipper'
   end
 
   # Initialize a new MergedSearchService.
@@ -145,7 +145,7 @@ class MergedSearchService
   end
 
   def totals_cache_key_legacy
-    base = CacheKeyGenerator.call(@enhanced_query.merge(tab: @active_tab))
+    base = CacheKeyGenerator.call(with_source_configuration(@enhanced_query.merge(tab: @active_tab)))
     "#{base}/totals/legacy"
   end
 
@@ -378,13 +378,7 @@ class MergedSearchService
   #
   # @return [Reranker::Scorer]
   def configured_scorer
-    case self.class.scorer_name
-    when 'zscore' then Reranker::ZscoreScorer.new
-    when 'zipper' then Reranker::ZipperMergeScorer.new
-    when 'simple' then Reranker::SimpleScorer.new
-    when 'random' then Reranker::RandomScorer.new
-    else Reranker::ZipperMergeScorer.new
-    end
+    Reranker::SCORERS.fetch(self.class.scorer_name).new
   end
 
   def state_cache_key(per_source:)
@@ -394,7 +388,13 @@ class MergedSearchService
       boost_sources: ENV.fetch('ALL_TAB_BOOST_SOURCES', ''),
       per_source: per_source.to_i
     )
-    "#{CacheKeyGenerator.call(query)}/#{LOAD_MORE_CACHE_NAMESPACE}"
+    "#{CacheKeyGenerator.call(with_source_configuration(query))}/#{LOAD_MORE_CACHE_NAMESPACE}"
+  end
+
+  def with_source_configuration(query)
+    return query unless @active_tab == 'all' && Feature.enabled?(:all_tab_alma_via_timdex)
+
+    query.merge(alma_via_timdex: true)
   end
 
   def visible_batch_size

@@ -3,5 +3,6 @@
   {"id":"q002","query":"lithium ion battery degradation","kind":"topical","intent":"Research on mechanisms of degradation in lithium-ion batteries."},
   {"id":"q003","query":"MIT architecture theses","kind":"topical","intent":"Find MIT architecture theses or guidance for discovering them."},
   {"id":"q004","query":"urban heat islands","kind":"topical","intent":"Find studies of urban heat islands and mitigation."},
-  {"id":"q005","query":"The Structure of Scientific Revolutions Thomas Kuhn","kind":"known","intent":"Thomas Kuhn's book, any edition."}
+  {"id":"q005","query":"The Structure of Scientific Revolutions Thomas Kuhn","kind":"known","intent":"Thomas Kuhn's book, any edition."},
+  {"id":"q006","query":"vonnegut bluebeard","kind":"known","intent":"Bluebeard, the novel by Kurt Vonnegut, any edition."}
 ]
